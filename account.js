@@ -1,6 +1,6 @@
-import {client, login, logout, session, SESSION, LoginRequired} from './cloud.js?v=482f9175666b';
-import {MapSync, normalize, pendingFor} from './sync.js?v=482f9175666b';
-import {makeNode, validateData, FORMAT_VERSION} from './core.js?v=482f9175666b';
+import {client, login, logout, session, SESSION, LoginRequired} from './cloud.js?v=0858dd17c594';
+import {MapSync, normalize, pendingFor} from './sync.js?v=0858dd17c594';
+import {makeNode, validateData, FORMAT_VERSION} from './core.js?v=0858dd17c594';
 
 const $ = id => document.getElementById(id);
 const labels = {

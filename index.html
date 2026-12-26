@@ -4,10 +4,16 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://qdfdxcpvbcygmseexfim.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <meta name="theme-color" content="#142d2b">
+  <meta name="theme-color" content="#142e2b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ветки">
+  <link rel="manifest" href="./manifest.webmanifest?v=0858dd17c594">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=0858dd17c594">
+  <link rel="apple-touch-icon" href="./icon-192.png?v=0858dd17c594">
   <meta name="description" content="Ветки — отдельная лаборатория По ходу. Карта направлений, задач и внимания.">
   <title>Ветки — карта внимания</title>
-  <link rel="stylesheet" href="./style.css?v=482f9175666b">
+  <link rel="stylesheet" href="./style.css?v=0858dd17c594">
 </head>
 <body>
   <aside class="sidebar">
@@ -28,7 +34,7 @@
   <main>
     <header class="topbar">
       <div class="breadcrumbs">Лаборатория <span>/</span> <strong>Карта внимания</strong></div>
-      <div class="top-actions"><button id="account" type="button" aria-haspopup="dialog"><span class="sync-light"></span><span id="account-label">Войти</span></button><span class="prototype-badge">Прототип 0.2</span><button class="primary" id="add-top">＋ Новая ветка</button></div>
+      <div class="top-actions"><button id="account" type="button" aria-haspopup="dialog"><span class="sync-light"></span><span id="account-label">Войти</span></button><span class="prototype-badge">Прототип 0.2.1</span><button class="primary" id="add-top">＋ Новая ветка</button></div>
     </header>
     <section class="intro">
       <div><div class="eyebrow">НАПРАВЛЕНИЯ · ПРОЕКТЫ · ДЕЙСТВИЯ</div><h1 id="page-title">Всё важное — в одной карте</h1><p id="page-subtitle">Где продолжаешь. Где остановился. С чего начать снова.</p></div>
@@ -85,6 +91,6 @@
   </dialog>
   <input id="import-file" type="file" accept="application/json,.json" hidden>
   <div class="toast" role="status" id="toast" hidden></div>
-  <script type="module" src="./app.js?v=482f9175666b"></script>
+  <script type="module" src="./app.js?v=0858dd17c594"></script>
 </body>
 </html>

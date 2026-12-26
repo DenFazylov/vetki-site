@@ -1,5 +1,5 @@
-import {setupAccount} from './account.js?v=482f9175666b';
-import {STORAGE_KEY,FORMAT_VERSION,today,validDate,daysBetween,children,subtree,lastActivity,attention,branchAlerts,makeNode,createDemo,validateData} from './core.js?v=482f9175666b';
+import {setupAccount} from './account.js?v=0858dd17c594';
+import {STORAGE_KEY,FORMAT_VERSION,today,validDate,daysBetween,children,subtree,lastActivity,attention,branchAlerts,makeNode,createDemo,validateData} from './core.js?v=0858dd17c594';
 
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -159,3 +159,9 @@ const account=setupAccount({
 });
 let previousWidth=canvas.clientWidth;new ResizeObserver(()=>{if(Math.abs(canvas.clientWidth-previousWidth)>50){previousWidth=canvas.clientWidth;fit();}}).observe(canvas);
 if(corrupt)toast('Сохранённая карта не прочитана. Загружен пример; исходные данные в браузере пока не изменены.',true);
+
+// Restrict the worker to the published app directory, even on a shared Pages host.
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js', {scope: './'})
+    .catch(() => console.warn('Не удалось подключить страницу для запуска без сети.'));
+}
