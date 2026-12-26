@@ -1,6 +1,6 @@
-import {client, login, logout, session, SESSION, LoginRequired} from './cloud.js?v=0858dd17c594';
-import {MapSync, normalize, pendingFor} from './sync.js?v=0858dd17c594';
-import {makeNode, validateData, FORMAT_VERSION} from './core.js?v=0858dd17c594';
+import {client, login, logout, session, SESSION, LoginRequired} from './cloud.js?v=77e8df8529f0';
+import {MapSync, normalize, pendingFor} from './sync.js?v=77e8df8529f0';
+import {makeNode, validateData, FORMAT_VERSION} from './core.js?v=77e8df8529f0';
 
 const $ = id => document.getElementById(id);
 const labels = {
@@ -70,10 +70,13 @@ export function setupAccount({current,replace,canReplace,download,toast,localVal
     const [label,detail,tone]=labels[next];
     $('account-label').textContent=label;
     $('account').dataset.tone=tone;
+    $('settings-open').dataset.tone=tone;
+    $('settings-open').title='Настройки · '+label;
+    $('settings-open').setAttribute('aria-label','Настройки · '+label);
     $('account').title=detail;
     $('save-status').textContent=detail;
     if (changed && panel.open && !working) showPanel();
-    if (changed && next==='conflict') toast('Карта изменилась на другом устройстве. Нажми «Две версии».',true);
+    if (changed && next==='conflict') toast('Карта изменилась на другом устройстве. Открой настройки и нажми «Две версии».',true);
     if (sync?.volatile) toast('Черновик не сохранился. Сделай экспорт карты.',true);
   }
   function createSync() {
@@ -121,7 +124,7 @@ export function setupAccount({current,replace,canReplace,download,toast,localVal
   }
   $('use-local').onclick=()=>firstMap(current());
   $('use-empty').onclick=()=>firstMap({version:FORMAT_VERSION,nodes:[makeNode('me',null,'Моя карта','root')]});
-  $('account').onclick=showPanel;
+  $('account').onclick=()=>{ $('settings').close(); showPanel(); };
   $('cloud-close').onclick=()=>panel.close();
   panel.oncancel=e=>{if(working || (auth&&!sync))e.preventDefault();};
   panel.onclose=()=>{ $('password').value=''; };

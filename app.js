@@ -1,5 +1,5 @@
-import {setupAccount} from './account.js?v=0858dd17c594';
-import {STORAGE_KEY,FORMAT_VERSION,today,validDate,daysBetween,children,subtree,lastActivity,attention,branchAlerts,makeNode,createDemo,validateData} from './core.js?v=0858dd17c594';
+import {setupAccount} from './account.js?v=77e8df8529f0';
+import {STORAGE_KEY,FORMAT_VERSION,today,validDate,daysBetween,children,subtree,lastActivity,attention,branchAlerts,makeNode,createDemo,validateData} from './core.js?v=77e8df8529f0';
 
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
@@ -22,7 +22,7 @@ const fullDate=s=>validDate(s)?new Date(s+'T12:00:00').toLocaleDateString('ru-RU
 const dayWords=n=>n%10===1&&n%100!==11?'день':n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?'дня':'дней';
 function recency(s) {if(!s)return 'Нет записанных действий';const d=daysBetween(s,today());return d===0?'Сегодня':d===1?'Вчера':`${d} ${dayWords(d)} назад`;}
 function toast(message,error=false){clearTimeout(toastTimer);$('#toast').textContent=message;$('#toast').classList.toggle('error',error);$('#toast').hidden=false;toastTimer=setTimeout(()=>$('#toast').hidden=true,error?6500:3200);}
-function save(){if(account.connected){account.save(state);return true;}try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));$('#save-status').textContent='Сохранено в этом браузере';return true;}catch{$('#save-status').textContent='Не удалось сохранить';toast('Браузер не сохранил изменения. Сделай экспорт карты.',true);return false;}}
+function save(){if(account.connected){account.save(state);return true;}try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));$('#save-status').textContent='Сохранено в этом браузере';$('#settings-open').dataset.tone='local';return true;}catch{$('#save-status').textContent='Не удалось сохранить';$('#settings-open').dataset.tone='error';toast('Браузер не сохранил изменения. Сделай экспорт карты.',true);return false;}}
 function changed(message){if(!account.connected)demo=false;const ok=save();render();if(message&&ok)toast(message);}
 function palette(n){let a=n,guard=0;while(a&&a.parentId!==root().id&&a.parentId!==null&&guard++<state.nodes.length)a=byId(a.parentId);return palettes[Math.max(0,kids(root().id).findIndex(x=>x.id===a?.id))%palettes.length];}
 function pathOf(n){const p=[];let a=n;while(a){p.unshift(a.title);a=byId(a.parentId);}return p;}
@@ -72,8 +72,7 @@ function render(){
   $('.nav-item[data-focus="all"]').classList.toggle('active',focus==='all');$('#total-count').textContent=state.nodes.length-1;
   $('#scope-select').innerHTML='<option value="all">Вся карта</option>'+areas.map(a=>`<option value="${escape(a.id)}">${escape(a.title)}</option>`).join('');$('#scope-select').value=focus;
   $('#attention-count').textContent=branchAlerts(state.nodes,root().id);
-  $('#page-title').textContent=focus==='all'?'Всё важное — в одной карте':byId(focus).title;
-  $('#page-subtitle').textContent=focus==='all'?'Где продолжаешь. Где остановился. С чего начать снова.':'Связи, последние результаты и следующие шаги.';
+  $('#scope-name').textContent=focus==='all'?'Карта внимания':byId(focus).title;
   $('#empty-search').hidden=!query||state.nodes.some(n=>n.title.toLocaleLowerCase().includes(query));
   $('#demo-tag').hidden=!demo;
   updateTransform();
@@ -125,7 +124,16 @@ $('#add-top').onclick=()=>openAdd(selected||(focus==='all'?root().id:focus),focu
 $('#add-form').onsubmit=e=>{e.preventDefault();const title=$('#add-title').value.trim();if(!title)return;const parent=byId($('#add-parent').value);if(!parent){toast('Родительская ветка не найдена.',true);return;}if(state.nodes.length>=2000){alert('В карте уже 2 000 карточек. Сначала освободи место.');return;}const n=makeNode(crypto.randomUUID(),parent.id,title,$('#add-kind').value,{planDate:$('#add-date').value});state.nodes.push(n);parent.collapsed=false;unfoldAncestors(n);$('#add-dialog').close();if(focus!=='all'&&!subtree(state.nodes,focus).includes(n.id))focus='all';changed('Ветка добавлена');if(selected){selected=n.id;renderPanel();}else{const p=positions.get(n.id);if(p){pan.x=canvas.clientWidth/2-(p.x+p.w/2)*scale;pan.y=canvas.clientHeight/2-(p.y+p.h/2)*scale;updateTransform();}}};
 $('#cancel-add').onclick=$('#cancel-add-bottom').onclick=()=>$('#add-dialog').close();
 $('#close-panel').onclick=$('#shade').onclick=closePanel;
-$('#help').onclick=()=>$('#help-dialog').showModal();$('#close-help').onclick=()=>$('#help-dialog').close();
+const settings=$('#settings');
+$('#settings-open').onclick=()=>settings.showModal();
+$('#settings-close').onclick=()=>settings.close();
+settings.addEventListener('click',event=>{
+  if(event.target!==settings)return;
+  const r=settings.getBoundingClientRect();
+  if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)settings.close();
+});
+$('#help').onclick=()=>{settings.close();$('#help-dialog').showModal();};
+$('#close-help').onclick=()=>$('#help-dialog').close();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#inspector').hidden&&!$('#add-dialog').open&&!$('#help-dialog').open)closePanel();});
 $('#inspector').addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...$('#inspector').querySelectorAll('button,input,textarea,select')].filter(el=>!el.disabled);if(e.shiftKey&&document.activeElement===items[0]){e.preventDefault();items.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===items.at(-1)){e.preventDefault();items[0].focus();}});
 $('#search').oninput=e=>{query=e.target.value.trim().toLocaleLowerCase();if(query){const matches=state.nodes.filter(n=>n.title.toLocaleLowerCase().includes(query));for(const n of matches)unfoldAncestors(n);if(matches.length)focus='all';render();if(matches.length){const p=positions.get(matches[0].id);pan={x:canvas.clientWidth/2-(p.x+p.w/2)*scale,y:canvas.clientHeight/2-(p.y+p.h/2)*scale};updateTransform();}}else{render();fit();}};
@@ -138,10 +146,9 @@ canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointer
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey){const r=canvas.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.008),e.clientX-r.left,e.clientY-r.top);}else{pan.x-=e.deltaX;pan.y-=e.deltaY;updateTransform();}},{passive:false});
 canvas.addEventListener('keydown',e=>{if(e.target!==canvas)return;if(['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();pan.x+=e.key==='ArrowLeft'?60:e.key==='ArrowRight'?-60:0;pan.y+=e.key==='ArrowUp'?60:e.key==='ArrowDown'?-60:0;updateTransform();}else if(e.key==='+'||e.key==='=')zoom(1.2);else if(e.key==='-')zoom(1/1.2);else if(e.key==='0')fit(true);});
 function download(data=state, label='map'){const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='vetki-'+label+'-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Начато скачивание копии');}
-$('#export').onclick=()=>download();
-$('#import').onclick=()=>{$('#import-file').value='';$('#import-file').click();};
+$('#export').onclick=()=>{settings.close();download();};
+$('#import').onclick=()=>{settings.close();$('#import-file').value='';$('#import-file').click();};
 $('#import-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;const previous=state;if(file.size>5000000){toast('Файл слишком большой. Максимум — 5 МБ.',true);return;}let imported;try{imported=validateData(JSON.parse(await file.text()));}catch(err){toast(err.message||'Не удалось прочитать карту.',true);return;}if(previous!==state){toast('Карта обновилась. Повтори импорт.',true);return;}if(!confirm(account.connected?'Импорт заменит карту в облаке на всех устройствах. Сначала сохрани копию. Продолжить?':'Заменить текущую карту данными из файла? Для сохранения текущей карты сначала сделай экспорт.'))return;if(selected)closePanel();state=imported;demo=false;if(!account.connected)corrupt=false;focus='all';query='';$('#search').value='';changed('Карта импортирована');fit();};
-$('#restore').onclick=()=>{if(!confirm(account.connected?'Заменить облачную карту примером на всех устройствах? Сначала сохрани копию.':'Вернуть демонстрационный пример? Текущие изменения будут заменены. Их можно предварительно экспортировать.'))return;if(selected)closePanel();state=createDemo();demo=true;focus='all';query='';$('#search').value='';filter='all';$$('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter==='all'));changed('Пример восстановлен');fit();};
 $('#today-label').textContent=new Date(today()+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',weekday:'short'});
 render();requestAnimationFrame(()=>fit());
 const account=setupAccount({
