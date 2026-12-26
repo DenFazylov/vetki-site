@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://qdfdxcpvbcygmseexfim.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#142d2b">
+  <meta name="description" content="Ветки — отдельная лаборатория По ходу. Карта направлений, задач и внимания.">
+  <title>Ветки — карта внимания</title>
+  <link rel="stylesheet" href="./style.css?v=482f9175666b">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#" aria-label="Вся карта"><span class="brand-mark">⌘</span><span>ветки<span class="brand-dot">.</span></span></a>
+    <div class="lab-label">ЛАБОРАТОРИЯ ПО ХОДУ.</div>
+    <nav aria-label="Направления">
+      <button class="nav-item active" data-focus="all"><span class="nav-icon">◈</span> Вся карта <span class="nav-count" id="total-count"></span></button>
+      <div class="nav-caption">НАПРАВЛЕНИЯ</div>
+      <div id="directions"></div>
+      <button class="nav-add" id="add-area">＋ Добавить направление</button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="storage-info"><span class="local-dot"></span><span id="save-status">Сохраняется в браузере</span></div>
+      <p>Отдельное пространство<br>для проверки идеи.</p>
+      <div class="file-buttons"><button id="export" title="Скачать резервную копию JSON">Экспорт</button><button id="import">Импорт</button><button id="help" title="Как работает карта">?</button></div>
+    </div>
+  </aside>
+  <main>
+    <header class="topbar">
+      <div class="breadcrumbs">Лаборатория <span>/</span> <strong>Карта внимания</strong></div>
+      <div class="top-actions"><button id="account" type="button" aria-haspopup="dialog"><span class="sync-light"></span><span id="account-label">Войти</span></button><span class="prototype-badge">Прототип 0.2</span><button class="primary" id="add-top">＋ Новая ветка</button></div>
+    </header>
+    <section class="intro">
+      <div><div class="eyebrow">НАПРАВЛЕНИЯ · ПРОЕКТЫ · ДЕЙСТВИЯ</div><h1 id="page-title">Всё важное — в одной карте</h1><p id="page-subtitle">Где продолжаешь. Где остановился. С чего начать снова.</p></div>
+      <div class="date-block"><span id="today-label"></span><span class="demo-tag" id="demo-tag">Пример карты</span></div>
+    </section>
+    <section class="workspace" aria-label="Интерактивная карта">
+      <div class="map-toolbar">
+        <select id="scope-select" aria-label="Выбрать направление"><option value="all">Вся карта</option></select>
+        <div class="view-group" role="group" aria-label="Выделение веток"><button class="view-button active" data-filter="all">Вся картина</button><button class="view-button" data-filter="attention">Требуют внимания <span id="attention-count"></span></button><button class="view-button" data-filter="planned">Есть планы</button></div>
+        <label class="search"><span>⌕</span><input id="search" type="search" placeholder="Найти на карте" aria-label="Найти на карте"></label>
+      </div>
+      <div class="canvas" id="canvas" tabindex="0" aria-label="Карта. Перетаскивайте фон для перемещения; используйте кнопки масштаба.">
+        <div class="canvas-world" id="world"><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div>
+        <div class="empty-search" id="empty-search" hidden>Такая ветка пока не найдена</div>
+      </div>
+      <div class="map-bottom">
+        <div class="legend"><span><i class="dot stale"></i> Давно без действий</span><span><i class="dot planned"></i> Запланировано</span><span><i class="dot empty"></i> Нет следующего шага</span></div>
+        <div class="zoom-controls"><button id="zoom-out" aria-label="Уменьшить масштаб">−</button><button id="zoom-value" title="Масштаб 100%">100%</button><button id="zoom-in" aria-label="Увеличить масштаб">＋</button><span></span><button id="fit" aria-label="Показать всю карту" title="Показать всю карту">⛶</button></div>
+      </div>
+    </section>
+    <footer class="page-footer"><span>Каждая ветка может продолжаться дальше.</span><button id="restore">Вернуть пример</button><span class="footer-hint">Перетаскивай фон · Нажми на карточку, чтобы продолжить</span></footer>
+  </main>
+  <div class="inspector-shade" id="shade" hidden></div>
+  <aside class="inspector" id="inspector" aria-label="Карточка ветки" hidden>
+    <div class="inspector-top"><span id="inspector-breadcrumb"></span><button id="close-panel" class="icon-button" aria-label="Закрыть карточку">×</button></div>
+    <div id="panel-content"></div>
+  </aside>
+  <dialog id="add-dialog"><form id="add-form"><div class="dialog-header"><div><div class="eyebrow">ПРОДОЛЖЕНИЕ КАРТЫ</div><h2>Новая ветка</h2></div><button type="button" class="icon-button" id="cancel-add" aria-label="Закрыть">×</button></div><label>Откуда растёт<select id="add-parent" required></select></label><label>Название<input id="add-title" required maxlength="160" placeholder="Что хочешь продолжить?"></label><div class="form-row"><label>Тип<select id="add-kind"><option value="task">Задача</option><option value="project">Проект / тема</option><option value="area">Направление</option></select></label><label>Дата плана<input id="add-date" type="date"></label></div><p class="muted">От этой ветки тоже можно будет создать несколько продолжений.</p><div class="dialog-actions"><button type="button" id="cancel-add-bottom">Отмена</button><button class="primary" type="submit">Добавить ветку</button></div></form></dialog>
+  <dialog id="help-dialog"><div class="dialog-header"><h2>Карта, которая помнит</h2><button class="icon-button" id="close-help" aria-label="Закрыть">×</button></div><p>Здесь видны направления, проекты и следующие шаги. Любая карточка может иметь несколько дочерних веток.</p><ul><li>Нажми <strong>＋</strong> на карточке, чтобы добавить продолжение.</li><li>Открой карточку, чтобы записать результат, поставить дату, свернуть ветку или изменить её родителя.</li><li>Давность считается по <strong>записанным результатам и выполнению</strong>. Добавление планов её не сбрасывает.</li><li>У направления показывается последнее действие в его ветках. Счётчик рядом сохраняет видимость забытых продолжений.</li><li>«Нет следующего шага» означает отсутствие плана в карте. Это не оценка твоих отношений или жизни.</li><li>Для осознанной паузы есть состояние «Отложено».</li></ul><p class="help-storage">Без входа карта остаётся в этом браузере. Чтобы работать с телефона и компьютера, нажми «Войти» и используй одну и ту же почту и пароль от «По ходу.». Перед сменой устройства дождись отметки «Сохранено». Экспорт JSON делает резервную копию. Импорт заменяет открытую карту целиком.</p></dialog>
+  <dialog id="cloud" aria-labelledby="cloud-title">
+    <div class="dialog-header">
+      <div><div class="eyebrow">ВЕТКИ</div><h2 id="cloud-title">Вход в аккаунт</h2></div>
+      <button id="cloud-close" class="icon-button" aria-label="Закрыть">×</button>
+    </div>
+    <p id="identity" hidden></p>
+    <p id="cloud-note" role="status"></p>
+    <form id="cloud-login" method="post" hidden>
+      <label>Электронная почта<input id="email" name="email" type="email" autocomplete="username" required></label>
+      <label>Пароль<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary wide" type="submit">Войти</button>
+    </form>
+    <div id="cloud-choice" hidden>
+      <button class="primary wide" id="use-local">Перенести эту карту в облако</button>
+      <button class="wide" id="use-empty">Начать с пустой карты</button>
+    </div>
+    <div id="cloud-conflict" hidden>
+      <button class="primary wide" id="resolve-cloud">Открыть облачную карту</button>
+      <button class="wide" id="resolve-local">Отправить мою версию</button>
+    </div>
+    <p id="cloud-error" role="alert" hidden></p>
+    <button class="wide" id="cloud-retry" hidden>Проверить синхронизацию</button>
+    <button class="wide" id="cloud-export" hidden>Скачать копию карты</button>
+    <button class="wide" id="sign-out" hidden>Выйти из «Веток»</button>
+  </dialog>
+  <input id="import-file" type="file" accept="application/json,.json" hidden>
+  <div class="toast" role="status" id="toast" hidden></div>
+  <script type="module" src="./app.js?v=482f9175666b"></script>
+</body>
+</html>
