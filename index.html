@@ -8,12 +8,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Ветки">
-  <link rel="manifest" href="./manifest.webmanifest?v=77e8df8529f0">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=77e8df8529f0">
-  <link rel="apple-touch-icon" href="./icon-192.png?v=77e8df8529f0">
+  <link rel="manifest" href="./manifest.webmanifest?v=56f3d36e49bc">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=56f3d36e49bc">
+  <link rel="apple-touch-icon" href="./icon-192.png?v=56f3d36e49bc">
   <meta name="description" content="Ветки — отдельная лаборатория По ходу. Карта направлений, задач и внимания.">
   <title>Ветки — карта внимания</title>
-  <link rel="stylesheet" href="./style.css?v=77e8df8529f0">
+  <link rel="stylesheet" href="./style.css?v=56f3d36e49bc">
 </head>
 <body>
   <aside class="sidebar">
@@ -49,7 +49,7 @@
         <div class="empty-search" id="empty-search" hidden>Такая ветка пока не найдена</div>
       </div>
       <div class="map-bottom">
-        <div class="legend"><span><i class="dot stale"></i> Давно без действий</span><span><i class="dot planned"></i> Запланировано</span><span><i class="dot empty"></i> Нет следующего шага</span></div>
+        <div class="legend"><span><i class="dot stale"></i> Давно без действий</span><span><i class="dot planned"></i> Запланировано</span><span><i class="dot empty"></i> Нет плана</span></div>
         <div class="zoom-controls"><button id="zoom-out" aria-label="Уменьшить масштаб">−</button><button id="zoom-value" title="Масштаб 100%">100%</button><button id="zoom-in" aria-label="Увеличить масштаб">＋</button><span></span><button id="fit" aria-label="Показать всю карту" title="Показать всю карту">⛶</button></div>
       </div>
     </section>
@@ -75,15 +75,46 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.24c-1.2.9-2 1.25-2 2.76m0 3h.01"/></svg>
       <strong>Справка</strong>
     </button>
-    <p class="version">Ветки · 0.2.2</p>
+    <p class="version">Ветки · 0.3.0</p>
   </dialog>
   <div class="inspector-shade" id="shade" hidden></div>
   <aside class="inspector" id="inspector" aria-label="Карточка ветки" hidden>
     <div class="inspector-top"><span id="inspector-breadcrumb"></span><button id="close-panel" class="icon-button" aria-label="Закрыть карточку">×</button></div>
     <div id="panel-content"></div>
   </aside>
-  <dialog id="add-dialog"><form id="add-form"><div class="dialog-header"><div><div class="eyebrow">ПРОДОЛЖЕНИЕ КАРТЫ</div><h2>Новая ветка</h2></div><button type="button" class="icon-button" id="cancel-add" aria-label="Закрыть">×</button></div><label>Откуда растёт<select id="add-parent" required></select></label><label>Название<input id="add-title" required maxlength="160" placeholder="Что хочешь продолжить?"></label><div class="form-row"><label>Тип<select id="add-kind"><option value="task">Задача</option><option value="project">Проект / тема</option><option value="area">Направление</option></select></label><label>Дата плана<input id="add-date" type="date"></label></div><p class="muted">От этой ветки тоже можно будет создать несколько продолжений.</p><div class="dialog-actions"><button type="button" id="cancel-add-bottom">Отмена</button><button class="primary" type="submit">Добавить ветку</button></div></form></dialog>
-  <dialog id="help-dialog"><div class="dialog-header"><h2>Карта, которая помнит</h2><button class="icon-button" id="close-help" aria-label="Закрыть">×</button></div><p>Здесь видны направления, проекты и следующие шаги. Любая карточка может иметь несколько дочерних веток.</p><ul><li>Кнопка <strong>＋</strong> справа внизу создаёт ветку. Выбери, откуда она растёт.</li><li>Нажми <strong>＋</strong> на карточке, чтобы добавить продолжение.</li><li>Открой карточку, чтобы записать результат, поставить дату, свернуть ветку или изменить её родителя.</li><li>Давность считается по <strong>записанным результатам и выполнению</strong>. Добавление планов её не сбрасывает.</li><li>У направления показывается последнее действие в его ветках. Счётчик рядом сохраняет видимость забытых продолжений.</li><li>«Нет следующего шага» означает отсутствие плана в карте. Это не оценка твоих отношений или жизни.</li><li>Для осознанной паузы есть состояние «Отложено».</li></ul><p class="help-storage">Без входа карта остаётся в этом браузере. Чтобы работать с телефона и компьютера, открой настройки через шестерёнку, нажми «Войти» и используй одну и ту же почту и пароль от «По ходу.». Перед сменой устройства дождись отметки «Сохранено». Экспорт JSON делает резервную копию. Импорт заменяет открытую карту целиком.</p></dialog>
+  <dialog id="add-dialog" aria-labelledby="add-heading">
+    <form id="add-form">
+      <div class="dialog-header"><h2 id="add-heading">Новая ветка</h2><button type="button" class="icon-button" id="cancel-add" aria-label="Закрыть">×</button></div>
+      <label>Откуда растёт<select id="add-parent" required></select></label>
+      <div id="add-choice" hidden>
+        <div class="switch" role="group" aria-label="Куда добавить">
+          <button type="button" id="inside" aria-pressed="true">Внутри</button>
+          <button type="button" id="following" aria-pressed="false">Следующее</button>
+        </div>
+        <p class="hint" id="add-description"></p>
+        <label id="mode-label" hidden>Режим<select id="add-mode"><option value="free">Свободный</option><option value="strict">Строгий</option></select></label>
+      </div>
+      <label>Название<input id="add-title" required maxlength="160" placeholder="Что хочешь продолжить?"></label>
+      <div class="form-row"><label>Тип<select id="add-kind"><option value="task">Задача</option><option value="project">Проект / тема</option><option value="area">Направление</option></select></label><label>Дата плана<input id="add-date" type="date"></label></div>
+      <p class="notice" role="alert" id="add-error" hidden></p>
+      <div class="dialog-actions"><button type="button" id="cancel-add-bottom">Отмена</button><button class="primary" type="submit">Добавить ветку</button></div>
+    </form>
+  </dialog>
+  <dialog id="close-branch" aria-labelledby="close-title" aria-describedby="close-notice">
+    <form method="dialog">
+      <div class="dialog-header"><h2 id="close-title">Остались невыполненные задачи</h2></div>
+      <p id="close-notice"></p>
+      <p class="hint">Статусы задач сохранятся. Добавлять карточки в ветку можно будет после её открытия.</p>
+      <div class="dialog-actions"><button value="cancel" autofocus>Не закрывать</button><button class="primary" value="close">Всё равно закрыть</button></div>
+    </form>
+  </dialog>
+  <dialog id="help-dialog"><div class="dialog-header"><h2>Карта, которая помнит</h2><button class="icon-button" id="close-help" aria-label="Закрыть">×</button></div><p>Здесь видны направления, проекты и следующие шаги. Любая карточка может иметь несколько дочерних веток.</p><ul>
+    <li>«+» на проекте или направлении добавляет карточку внутрь. Для задачи выбери «Внутри» или «Следующее».</li>
+    <li>Стрелка показывает порядок. В свободном режиме можно начинать с любого шага. В строгом нужно завершить предыдущий. Чтобы связать уже созданные карточки одного уровня, выбери «Предыдущий шаг» и сохрани изменения.</li>
+    <li>Вкладка «Продвижение» в проекте или направлении показывает задачи всей ветки. Нажми на строку, чтобы открыть задачу.</li>
+    <li>Выполнение и комментарии обновляют давность. Назначение даты плана её не меняет.</li>
+    <li>Чтобы закрыть ветку, измени состояние и сохрани карточку. В закрытой ветке нельзя добавлять карточки. Возобновить её можно кнопкой «Открыть снова».</li>
+    </ul><p class="help-storage">Без входа карта остаётся в этом браузере. Чтобы работать с телефона и компьютера, открой настройки через шестерёнку, нажми «Войти» и используй одну и ту же почту и пароль от «По ходу.». Перед сменой устройства дождись отметки «Сохранено». Экспорт JSON делает резервную копию. Импорт заменяет открытую карту целиком.</p></dialog>
   <dialog id="cloud" aria-labelledby="cloud-title">
     <div class="dialog-header">
       <div><div class="eyebrow">ВЕТКИ</div><h2 id="cloud-title">Вход в аккаунт</h2></div>
@@ -111,6 +142,6 @@
   </dialog>
   <input id="import-file" type="file" accept="application/json,.json" hidden>
   <div class="toast" role="status" id="toast" hidden></div>
-  <script type="module" src="./app.js?v=77e8df8529f0"></script>
+  <script type="module" src="./app.js?v=56f3d36e49bc"></script>
 </body>
 </html>

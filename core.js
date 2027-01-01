@@ -26,15 +26,17 @@ export function lastActivity(nodes,id) {
   return dates.sort().at(-1) || '';
 }
 export function attention(nodes,n,date=today()) {
-  if (n.status !== 'open') return '';
+  if (n.status !== 'open' || restrictions(nodes,n).waiting) return '';
   let parent = nodes.find(p=>p.id===n.parentId);
   while (parent) {
     if (parent.status!=='open') return '';
     parent=nodes.find(p=>p.id===parent.parentId);
   }
-  const last = lastActivity(nodes,n.id);
-  if (last && daysBetween(last,date)>=n.warningDays) return 'stale';
-  if (!children(nodes,n.id).length && !n.planDate && !n.nextStep) return 'empty';
+  return signal(n,date,lastActivity(nodes,n.id),children(nodes,n.id).length,nodes.some(x=>x.afterId===n.id));
+}
+function signal(n,date,last,hasChildren,hasFollowing) {
+  if(last && daysBetween(last,date)>=n.warningDays)return 'stale';
+  if(!hasChildren&&!n.planDate&&!hasFollowing)return 'empty';
   return '';
 }
 export function branchAlerts(nodes,id,date=today()) {
@@ -83,7 +85,10 @@ export function validateData(input) {
       if (!e || !validDate(e.date) || e.date>today() || !text(e.text) || !e.text.trim()) throw new Error('Проверьте историю активности.');
       return {date:e.date,text:e.text};
     });
-    return makeNode(n.id,n.parentId,n.title.trim(),n.kind,{status:n.status,planDate:n.planDate,doneDate:n.doneDate,notes:n.notes,nextStep:n.nextStep,warningDays:n.warningDays,events,collapsed:!!n.collapsed});
+    if(n.afterId!==undefined && (!text(n.afterId,100)||!n.afterId||n.parentId===null)) throw Error('Некорректный предыдущий шаг.');
+    if(n.strict!==undefined && (typeof n.strict!=='boolean'||!n.afterId)) throw Error('Проверь режим последовательности.');
+    const node=makeNode(n.id,n.parentId,n.title.trim(),n.kind,{status:n.status,planDate:n.planDate,doneDate:n.doneDate,notes:n.notes,nextStep:n.nextStep,warningDays:n.warningDays,events,collapsed:!!n.collapsed});
+    return setSequence(node,n.afterId,n.strict);
   });
   const roots=nodes.filter(n=>n.parentId===null);
   if (roots.length!==1 || roots[0].kind!=='root') throw new Error('У карты должен быть один корневой элемент.');
@@ -97,5 +102,135 @@ export function validateData(input) {
       seen.add(p); p=byId.get(p).parentId;
     }
   }
+  for(const n of nodes) {
+    if(n.afterId && byId.get(n.afterId)?.parentId!==n.parentId) throw Error('Предыдущий шаг не найден на этом уровне.');
+  }
+  ordered(nodes);
   return {version:FORMAT_VERSION,nodes};
+}
+
+// Separate the order of work from containment. Each step may start several chains.
+export const isGroup = n => n.kind==='project'||n.kind==='area';
+export function ordered(items) {
+  const following = new Map(), result = [];
+  for (const n of items) {
+    if (!following.has(n.afterId)) following.set(n.afterId,[]);
+    following.get(n.afterId).push(n);
+  }
+  const queue = [...(following.get(undefined)||[])].reverse();
+  while (queue.length) {
+    const current=queue.pop();
+    result.push(current);
+    const next=following.get(current.id)||[];
+    for (let i=next.length-1;i>=0;i--) queue.push(next[i]);
+  }
+  if (result.length!==items.length) throw Error('Проверь порядок шагов. Нельзя создать цикл или связать разные уровни.');
+  return result;
+}
+
+export function restrictions(nodes,n) {
+  const index=new Map(nodes.map(x=>[x.id,x]));
+  let closed=null, waiting=null;
+  for(let p=n;p;p=index.get(p.parentId)) {
+    if(isGroup(p)&&p.status==='done') closed=p;
+    if(p.strict && p.status!=='done') {
+      const prev=index.get(p.afterId);
+      if(prev && prev.status!=='done') waiting=prev;
+    }
+  }
+  return {closed,waiting};
+}
+export function checkParent(nodes,parentId) {
+  const parent=nodes.find(x=>x.id===parentId);
+  if(!parent) throw Error('Родительская ветка не найдена.');
+  const {closed,waiting}=restrictions(nodes,parent);
+  if(closed) throw Error('Сначала открой ветку «'+closed.title+'».');
+  if(waiting) throw Error('Сначала заверши «'+waiting.title+'».');
+}
+export function predecessors(nodes,n,parentId) {
+  const siblings=nodes.filter(x=>x.parentId===parentId);
+  const illegal=new Set([n.id]);
+  for(const x of ordered(siblings)) if(illegal.has(x.afterId)) illegal.add(x.id);
+  return siblings.filter(x=>!illegal.has(x.id));
+}
+export function setSequence(node,afterId,strict) {
+  delete node.afterId;
+  delete node.strict;
+  if(afterId) Object.assign(node,{afterId,strict:!!strict});
+  return node;
+}
+export function progress(nodes,id) {
+  const ids=new Set(subtree(nodes,id));
+  const result={planned:[],done:[],other:[]};
+  for (const n of nodes) {
+    if(!ids.has(n.id)||n.kind!=='task'||n.id===id) continue;
+    if(n.status==='done') result.done.push(n);
+    else if(n.status==='open'&&n.planDate) result.planned.push(n);
+    else result.other.push(n);
+  }
+  result.planned.sort((a,b)=>a.planDate.localeCompare(b.planDate));
+  result.done.sort((a,b)=>b.doneDate.localeCompare(a.doneDate));
+  return result;
+}
+export function checkChange(nodes,original,next) {
+  const moved=original.parentId!==next.parentId;
+  if(moved) {
+    if(subtree(nodes,original.id).includes(next.parentId)) throw Error('Нельзя перенести ветку внутрь себя.');
+    checkParent(nodes,next.parentId);
+    if(nodes.some(x=>x.afterId===original.id)) throw Error('Сначала отвяжи следующие шаги в их карточках.');
+  }
+  if(next.afterId&&!predecessors(nodes,original,next.parentId).some(x=>x.id===next.afterId))
+    throw Error('Предыдущий шаг должен находиться на том же уровне. Проверь порядок.');
+  if(next.status==='done'&&original.status!=='done') {
+    const {waiting}=restrictions(nodes,{...next,status:'open'});
+    if(waiting) throw Error('Сначала заверши «'+waiting.title+'».');
+  }
+  if(isGroup(next)&&next.status==='done'&&(!isGroup(original)||original.status!=='done')) {
+    const {planned,other}=progress(nodes,next.id);
+    return planned.length+other.length;
+  }
+  return 0;
+}
+export function removeBranch(nodes,id) {
+  const ids=new Set(subtree(nodes,id));
+  const remaining=nodes.filter(x=>!ids.has(x.id));
+  for (const n of remaining) if(ids.has(n.afterId)) setSequence(n,null);
+  return remaining;
+}
+
+// Build once per render, including hidden descendants. Sequence links never
+// contribute to a project's history unless both cards are actually inside it.
+export function summarize(nodes,date=today()) {
+  const index=new Map(), successors=new Set();
+  for(const node of nodes) {
+    if(node.afterId)successors.add(node.afterId);
+    let last=node.doneDate;
+    for(const event of node.events)if(event.date>last)last=event.date;
+    index.set(node.id,{node,last,children:[],size:1,alerts:0,
+      planned:node.status==='open'&&!!node.planDate,closed:null,waiting:null});
+  }
+  for(const {node} of index.values()) {
+    if(node.parentId!==null)index.get(node.parentId).children.push(node);
+  }
+  const queue=[nodes.find(n=>n.parentId===null)];
+  for(const n of queue) {
+    const row=index.get(n.id),parent=index.get(n.parentId),before=index.get(n.afterId);
+    row.closed=parent?.closed||(isGroup(n)&&n.status==='done'?n:null);
+    row.waiting=parent?.waiting||(n.strict&&n.status!=='done'&&before?.node.status!=='done'?before.node:null);
+    row.silent=!!parent?.silent||n.status!=='open'||!!row.waiting;
+    row.children=ordered(row.children);
+    queue.push(...row.children);
+  }
+  for(const n of queue.reverse()) {
+    const row=index.get(n.id),parent=index.get(n.parentId);
+    row.attention=row.silent?'':signal(n,date,row.last,row.children.length,successors.has(n.id));
+    if(row.attention&&!row.children.length)row.alerts++;
+    if(parent){
+      parent.size+=row.size;
+      parent.alerts+=row.alerts;
+      parent.planned ||= row.planned;
+      if(row.last>parent.last)parent.last=row.last;
+    }
+  }
+  return index;
 }
