@@ -1,6 +1,6 @@
-import {client, login, logout, session, SESSION, LoginRequired} from './cloud.js?v=56f3d36e49bc';
-import {MapSync, normalize, pendingFor} from './sync.js?v=56f3d36e49bc';
-import {makeNode, validateData, FORMAT_VERSION} from './core.js?v=56f3d36e49bc';
+import {client, login, logout, session, SESSION, LoginRequired} from './cloud.js?v=b9362cdcb12b';
+import {MapSync, normalize, pendingFor} from './sync.js?v=b9362cdcb12b';
+import {makeNode, validateData, FORMAT_VERSION, SCHEMA} from './core.js?v=b9362cdcb12b';
 
 const $ = id => document.getElementById(id);
 const labels = {
@@ -123,7 +123,7 @@ export function setupAccount({current,replace,canReplace,download,toast,localVal
     } catch { showError('Не удалось перенести карту. Проверь данные и сохрани копию.'); }
   }
   $('use-local').onclick=()=>firstMap(current());
-  $('use-empty').onclick=()=>firstMap({version:FORMAT_VERSION,nodes:[makeNode('me',null,'Моя карта','root')]});
+  $('use-empty').onclick=()=>firstMap({version:FORMAT_VERSION,schema:SCHEMA,nodes:[makeNode('me',null,'Моя карта','root')]});
   $('account').onclick=()=>{ $('settings').close(); showPanel(); };
   $('cloud-close').onclick=()=>panel.close();
   panel.oncancel=e=>{if(working || (auth&&!sync))e.preventDefault();};
@@ -207,6 +207,7 @@ export function setupAccount({current,replace,canReplace,download,toast,localVal
   setInterval(poll,30000);
   if (auth) connect();
   return {
+    get owner(){return sync?.uid||'local';},
     get connected(){return !!sync;},
     save(data){
       const expired=status==='expired';

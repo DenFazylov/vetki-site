@@ -8,22 +8,23 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Ветки">
-  <link rel="manifest" href="./manifest.webmanifest?v=56f3d36e49bc">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=56f3d36e49bc">
-  <link rel="apple-touch-icon" href="./icon-192.png?v=56f3d36e49bc">
+  <link rel="manifest" href="./manifest.webmanifest?v=b9362cdcb12b">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=b9362cdcb12b">
+  <link rel="apple-touch-icon" href="./icon-192.png?v=b9362cdcb12b">
   <meta name="description" content="Ветки — отдельная лаборатория По ходу. Карта направлений, задач и внимания.">
   <title>Ветки — карта внимания</title>
-  <link rel="stylesheet" href="./style.css?v=56f3d36e49bc">
+  <link rel="stylesheet" href="./style.css?v=b9362cdcb12b">
 </head>
 <body>
   <aside class="sidebar">
     <a class="brand" href="#" aria-label="Вся карта"><span class="brand-mark">⌘</span><span>ветки<span class="brand-dot">.</span></span></a>
     <div class="lab-label">ЛАБОРАТОРИЯ ПО ХОДУ.</div>
-    <nav aria-label="Направления">
+    <nav aria-label="Навигация">
       <button class="nav-item active" data-focus="all"><span class="nav-icon">◈</span> Вся карта <span class="nav-count" id="total-count"></span></button>
-      <div class="nav-caption">НАПРАВЛЕНИЯ</div>
+      <button class="nav-item" data-focus=""><span class="nav-icon">▤</span> Входящие <span class="nav-count" id="inbox-count"></span></button>
+      <div class="nav-caption">СФЕРЫ ЖИЗНИ</div>
       <div id="directions"></div>
-      <button class="nav-add" id="add-area">＋ Добавить направление</button>
+
     </nav>
   </aside>
   <main>
@@ -40,20 +41,22 @@
     </header>
     <section class="workspace" aria-label="Интерактивная карта">
       <div class="map-toolbar">
-        <select id="scope-select" aria-label="Выбрать направление"><option value="all">Вся карта</option></select>
+        <select id="scope-select" aria-label="Выбрать раздел"><option value="all">Вся карта</option></select>
         <div class="view-group" role="group" aria-label="Выделение веток"><button class="view-button active" data-filter="all">Вся картина</button><button class="view-button" data-filter="attention">Требуют внимания <span id="attention-count"></span></button><button class="view-button" data-filter="planned">Есть планы</button></div>
         <label class="search"><span>⌕</span><input id="search" type="search" placeholder="Найти на карте" aria-label="Найти на карте"></label>
       </div>
       <div class="canvas" id="canvas" tabindex="0" aria-label="Карта. Перетаскивайте фон для перемещения; используйте кнопки масштаба.">
+        <div id="empty-inbox" hidden><strong>Входящих пока нет</strong>Нажми «+» и введи название. Выбрать ветку можно позже.</div>
         <div class="canvas-world" id="world"><svg id="edges" aria-hidden="true"></svg><div id="nodes"></div></div>
         <div class="empty-search" id="empty-search" hidden>Такая ветка пока не найдена</div>
       </div>
+      <button type="button" id="back-map" hidden>← Вся карта</button>
       <div class="map-bottom">
         <div class="legend"><span><i class="dot stale"></i> Давно без действий</span><span><i class="dot planned"></i> Запланировано</span><span><i class="dot empty"></i> Нет плана</span></div>
         <div class="zoom-controls"><button id="zoom-out" aria-label="Уменьшить масштаб">−</button><button id="zoom-value" title="Масштаб 100%">100%</button><button id="zoom-in" aria-label="Увеличить масштаб">＋</button><span></span><button id="fit" aria-label="Показать всю карту" title="Показать всю карту">⛶</button></div>
       </div>
     </section>
-    <button class="primary fab" id="add-top" type="button" aria-label="Новая ветка" title="Новая ветка" aria-haspopup="dialog" aria-controls="add-dialog">
+    <button class="primary fab" id="add-top" type="button" aria-label="Входящая" title="Входящая" aria-haspopup="dialog" aria-controls="add-dialog">
       <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
     </button>
   </main>
@@ -75,7 +78,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.24c-1.2.9-2 1.25-2 2.76m0 3h.01"/></svg>
       <strong>Справка</strong>
     </button>
-    <p class="version">Ветки · 0.3.0</p>
+    <p class="version">Ветки · 0.4.0</p>
   </dialog>
   <div class="inspector-shade" id="shade" hidden></div>
   <aside class="inspector" id="inspector" aria-label="Карточка ветки" hidden>
@@ -84,8 +87,8 @@
   </aside>
   <dialog id="add-dialog" aria-labelledby="add-heading">
     <form id="add-form">
-      <div class="dialog-header"><h2 id="add-heading">Новая ветка</h2><button type="button" class="icon-button" id="cancel-add" aria-label="Закрыть">×</button></div>
-      <label>Откуда растёт<select id="add-parent" required></select></label>
+      <div class="dialog-header"><h2 id="add-heading">Входящая</h2><button type="button" class="icon-button" id="cancel-add" aria-label="Закрыть">×</button></div>
+      <label>Откуда растёт<select id="add-parent"></select></label>
       <div id="add-choice" hidden>
         <div class="switch" role="group" aria-label="Куда добавить">
           <button type="button" id="inside" aria-pressed="true">Внутри</button>
@@ -97,7 +100,7 @@
       <label>Название<input id="add-title" required maxlength="160" placeholder="Что хочешь продолжить?"></label>
       <div class="form-row"><label>Тип<select id="add-kind"><option value="task">Задача</option><option value="project">Проект / тема</option><option value="area">Направление</option></select></label><label>Дата плана<input id="add-date" type="date"></label></div>
       <p class="notice" role="alert" id="add-error" hidden></p>
-      <div class="dialog-actions"><button type="button" id="cancel-add-bottom">Отмена</button><button class="primary" type="submit">Добавить ветку</button></div>
+      <div class="dialog-actions"><button type="button" id="cancel-add-bottom">Отмена</button><button class="primary" type="submit">Сохранить</button></div>
     </form>
   </dialog>
   <dialog id="close-branch" aria-labelledby="close-title" aria-describedby="close-notice">
@@ -108,11 +111,14 @@
       <div class="dialog-actions"><button value="cancel" autofocus>Не закрывать</button><button class="primary" value="close">Всё равно закрыть</button></div>
     </form>
   </dialog>
-  <dialog id="help-dialog"><div class="dialog-header"><h2>Карта, которая помнит</h2><button class="icon-button" id="close-help" aria-label="Закрыть">×</button></div><p>Здесь видны направления, проекты и следующие шаги. Любая карточка может иметь несколько дочерних веток.</p><ul>
+  <dialog id="help-dialog"><div class="dialog-header"><h2>Карта, которая помнит</h2><button class="icon-button" id="close-help" aria-label="Закрыть">×</button></div><p>Сферы жизни находятся на первом уровне карты. В них можно добавлять направления, проекты и задачи.</p><ul>
+    <li>Нажми главный «+» и введи название. Без привязки карточка появится во «Входящих». Чтобы создать сферу жизни, выбери «Моя карта» или нажми «+» на самой карте.</li>
+    <li>В версии 0.4.0 старое направление можно преобразовать в сферу жизни. Открой карточку, измени тип и сохрани. Для переноса всей ветки выбери другого родителя.</li>
+    <li>Поиск раскрывает найденные ветки. После очистки поиска вид сохраняется. Кнопка «Только этот проект» в карточке временно скрывает остальную карту.</li>
     <li>«+» на проекте или направлении добавляет карточку внутрь. Для задачи выбери «Внутри» или «Следующее».</li>
     <li>Стрелка показывает порядок. В свободном режиме можно начинать с любого шага. В строгом нужно завершить предыдущий. Чтобы связать уже созданные карточки одного уровня, выбери «Предыдущий шаг» и сохрани изменения.</li>
-    <li>Вкладка «Продвижение» в проекте или направлении показывает задачи всей ветки. Нажми на строку, чтобы открыть задачу.</li>
-    <li>Выполнение и комментарии обновляют давность. Назначение даты плана её не меняет.</li>
+    <li>Вкладка «Продвижение» в сфере жизни, проекте или направлении показывает задачи всей ветки. Нажми на строку, чтобы открыть задачу.</li>
+    <li>Выполнение и комментарии обновляют давность. Назначение даты плана её не меняет. Порог по умолчанию — 7 дней. Для входящих без действий отсчёт идёт с момента добавления.</li>
     <li>Чтобы закрыть ветку, измени состояние и сохрани карточку. В закрытой ветке нельзя добавлять карточки. Возобновить её можно кнопкой «Открыть снова».</li>
     </ul><p class="help-storage">Без входа карта остаётся в этом браузере. Чтобы работать с телефона и компьютера, открой настройки через шестерёнку, нажми «Войти» и используй одну и ту же почту и пароль от «По ходу.». Перед сменой устройства дождись отметки «Сохранено». Экспорт JSON делает резервную копию. Импорт заменяет открытую карту целиком.</p></dialog>
   <dialog id="cloud" aria-labelledby="cloud-title">
@@ -142,6 +148,6 @@
   </dialog>
   <input id="import-file" type="file" accept="application/json,.json" hidden>
   <div class="toast" role="status" id="toast" hidden></div>
-  <script type="module" src="./app.js?v=56f3d36e49bc"></script>
+  <script type="module" src="./app.js?v=b9362cdcb12b"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-import {validateData} from './core.js?v=56f3d36e49bc';
-import {Outdated,LoginRequired} from './cloud.js?v=56f3d36e49bc';
+import {validateData} from './core.js?v=b9362cdcb12b';
+import {Outdated,LoginRequired} from './cloud.js?v=b9362cdcb12b';
 
 export const prefix = uid => 'vetki-pending-v1:' + uid + ':';
 export function pendingFor(storage, uid) {

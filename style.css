@@ -137,3 +137,20 @@
  .form-row{gap:8px}
  .form-row select{padding-left:6px;padding-right:24px;background-position:right 4px center}
 }
+
+/* Сферы жизни и отдельные разделы карты */
+.node.kind-sphere{background:var(--tint);border-color:var(--line)}
+.node.kind-sphere .node-title{font-size:18px}
+.node.kind-area{background:#fff;border-color:#d8e3dd}
+.node.kind-area .node-title{font-size:16px}
+.nav-item span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-count.overdue{background:#ffdfb5;color:#75421e}
+.workspace{position:relative}
+.canvas{overflow:clip}
+.empty-search{z-index:2}
+#empty-inbox{position:absolute;inset:30% 8% auto;text-align:center;color:#5a7267;font-size:14px;line-height:1.55}
+#empty-inbox strong{display:block;color:#264d40;font-size:18px;margin-bottom:6px}
+#back-map{position:absolute;bottom:72px;left:12px;padding:10px 14px;box-shadow:0 2px 8px #18342a15;color:var(--green)}
+#project-only{margin-top:12px;color:var(--green);font-weight:600}
+#add-dialog select:disabled{opacity:1;color:#385d4e;background-color:#f3f6f5}
+#add-parent,#edit-form select{max-width:100%;text-overflow:ellipsis}

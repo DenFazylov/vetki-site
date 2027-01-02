@@ -1,6 +1,32 @@
 export const STORAGE_KEY = 'vetki-lab-v1';
 export const FORMAT_VERSION = 1;
 
+// Supabase validates version 1. schema tracks the in-document upgrade separately.
+export const SCHEMA = 2;
+export const INBOX = ''; // Not a node ID. Unassigned cards are outside the map tree.
+export const DEFAULT_WARNING = 7;
+const allowed = {
+  root:['sphere'], sphere:['task','project','area'], area:['task','project','area'],
+  project:['task','project'], task:['task'], inbox:['task','project','area']
+};
+export const childKinds = kind => allowed[kind] || [];
+export const canPromote = (data,n) => n.kind==='area' && data.legacy?.includes(n.id);
+export function createCard(nodes,id,parentId,title,kind,planDate='',afterId,strict=false) {
+  const parent=nodes.find(x=>x.id===parentId);
+  checkParent(nodes,parentId);
+  if(!childKinds(parentId===INBOX?'inbox':parent.kind).includes(kind))
+    throw Error('Этот тип карточки здесь недоступен.');
+  const node=makeNode(id,parentId,title,kind,{planDate});
+  if(parentId===INBOX)node.received=today();
+  if(afterId){
+    const previous=nodes.find(n=>n.id===afterId);
+    if(!previous||previous.kind!=='task'||kind!=='task'||previous.parentId!==parentId)
+      throw Error('Следующей может быть только задача того же уровня.');
+    setSequence(node,afterId,strict);
+  }
+  return node;
+}
+
 export function today() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -35,6 +61,7 @@ export function attention(nodes,n,date=today()) {
   return signal(n,date,lastActivity(nodes,n.id),children(nodes,n.id).length,nodes.some(x=>x.afterId===n.id));
 }
 function signal(n,date,last,hasChildren,hasFollowing) {
+  if(!last && n.parentId===INBOX)last=n.received;
   if(last && daysBetween(last,date)>=n.warningDays)return 'stale';
   if(!hasChildren&&!n.planDate&&!hasFollowing)return 'empty';
   return '';
@@ -44,15 +71,15 @@ export function branchAlerts(nodes,id,date=today()) {
   return nodes.filter(n=>ids.includes(n.id) && attention(nodes,n,date) && !children(nodes,n.id).length).length;
 }
 export function makeNode(id,parentId,title,kind='task',more={}) {
-  return {id,parentId,title,kind,status:'open',planDate:'',doneDate:'',notes:'',nextStep:'',warningDays:14,collapsed:false,events:[],...more};
+  return {id,parentId,title,kind,status:'open',planDate:'',doneDate:'',notes:'',nextStep:'',warningDays:DEFAULT_WARNING,collapsed:false,events:[],...more};
 }
 export function createDemo(date=today()) {
   const ago=d=>shiftDate(date,-d), future=d=>shiftDate(date,d);
-  return {version:FORMAT_VERSION,nodes:[
+  return {version:FORMAT_VERSION,schema:SCHEMA,nodes:[
     makeNode('me',null,'Моя карта','root'),
-    makeNode('learn','me','Учёба','area'),
-    makeNode('work','me','Работа','area'),
-    makeNode('family','me','Отношения','area'),
+    makeNode('learn','me','Учёба','sphere'),
+    makeNode('work','me','Работа','sphere'),
+    makeNode('family','me','Отношения','sphere'),
     makeNode('code','learn','Программирование','project',{collapsed:true,nextStep:'Продолжить практику с файлами',events:[{date:ago(5),text:'Прочитал текстовый файл в Python. Дальше — обработка строк.'}]}),
     makeNode('python','code','Язык Python','project',{events:[{date:ago(5),text:'Разобрал чтение файлов.'}],nextStep:'Сделать упражнение на обработку строк'}),
     makeNode('ideas','code','Поиск идей','task',{notes:'Найти небольшой проект для практики.'}),
@@ -71,12 +98,16 @@ export function createDemo(date=today()) {
 }
 export function validateData(input) {
   if (!input || input.version!==FORMAT_VERSION || !Array.isArray(input.nodes) || !input.nodes.length || input.nodes.length>2000) throw new Error('Нужен файл карты версии 1, от 1 до 2000 элементов.');
+  const upgrading=input.schema===undefined;
+  if(!upgrading&&input.schema!==SCHEMA)throw Error('Обнови приложение для этой карты.');
+  const previous=new Set(Array.isArray(input.legacy)?input.legacy:[]);
+  const legacy=[];
   const ids = new Set();
   const text=(v,max=4000)=>typeof v==='string' && v.length<=max;
   const nodes=input.nodes.map(n=>{
     if (!n || !text(n.id,100) || !n.id || ids.has(n.id)) throw new Error('Неверные или повторяющиеся идентификаторы.');
     ids.add(n.id);
-    if (!text(n.title,160) || !n.title.trim() || !['root','area','project','task'].includes(n.kind) || !['open','done','paused'].includes(n.status)) throw new Error('Проверьте названия, типы и состояния элементов.');
+    if (!text(n.title,160) || !n.title.trim() || !['root','sphere','area','project','task'].includes(n.kind) || !['open','done','paused'].includes(n.status)) throw new Error('Проверьте названия, типы и состояния элементов.');
     if (n.parentId!==null && !text(n.parentId,100)) throw new Error('Неверная связь между ветками.');
     for (const key of ['planDate','doneDate']) if (n[key]!=='' && !validDate(n[key])) throw new Error('Неверный формат даты.');
     if (n.doneDate && n.doneDate>today()) throw new Error('Дата выполнения не может быть в будущем.');
@@ -88,6 +119,11 @@ export function validateData(input) {
     if(n.afterId!==undefined && (!text(n.afterId,100)||!n.afterId||n.parentId===null)) throw Error('Некорректный предыдущий шаг.');
     if(n.strict!==undefined && (typeof n.strict!=='boolean'||!n.afterId)) throw Error('Проверь режим последовательности.');
     const node=makeNode(n.id,n.parentId,n.title.trim(),n.kind,{status:n.status,planDate:n.planDate,doneDate:n.doneDate,notes:n.notes,nextStep:n.nextStep,warningDays:n.warningDays,events,collapsed:!!n.collapsed});
+    if(upgrading&&node.warningDays===14)node.warningDays=DEFAULT_WARNING;
+    if(n.parentId===INBOX){
+      if(!validDate(n.received))throw Error('Проверь дату поступления во входящие.');
+      node.received=n.received;
+    }
     return setSequence(node,n.afterId,n.strict);
   });
   const roots=nodes.filter(n=>n.parentId===null);
@@ -96,21 +132,29 @@ export function validateData(input) {
   for (const n of nodes) {
     if (n!==roots[0] && n.kind==='root') throw new Error('Корневой элемент может быть только один.');
     const seen=new Set([n.id]); let p=n.parentId;
-    while (p!==null) {
+    while (p!==null && p!==INBOX) {
       if (!byId.has(p)) throw new Error('Родительская ветка не найдена.');
       if (seen.has(p)) throw new Error('В карте обнаружен круг связей.');
       seen.add(p); p=byId.get(p).parentId;
     }
   }
   for(const n of nodes) {
+    if(n!==roots[0]){
+      const parentKind=n.parentId===INBOX?'inbox':byId.get(n.parentId).kind;
+      const compatible=childKinds(parentKind).includes(n.kind);
+      // Preserve old placements until the owner moves or converts each card.
+      if((upgrading||previous.has(n.id)) && n.kind!=='sphere' && (!compatible||n.kind==='area'))
+        legacy.push(n.id);
+      else if(!compatible) throw Error('Недопустимый тип вложенной карточки.');
+    }
     if(n.afterId && byId.get(n.afterId)?.parentId!==n.parentId) throw Error('Предыдущий шаг не найден на этом уровне.');
   }
   ordered(nodes);
-  return {version:FORMAT_VERSION,nodes};
+  return {version:FORMAT_VERSION,schema:SCHEMA,nodes,...(legacy.length?{legacy}:{})};
 }
 
 // Separate the order of work from containment. Each step may start several chains.
-export const isGroup = n => n.kind==='project'||n.kind==='area';
+export const isGroup = n => n.kind==='project'||n.kind==='area'||n.kind==='sphere';
 export function ordered(items) {
   const following = new Map(), result = [];
   for (const n of items) {
@@ -141,6 +185,7 @@ export function restrictions(nodes,n) {
   return {closed,waiting};
 }
 export function checkParent(nodes,parentId) {
+  if(parentId===INBOX)return;
   const parent=nodes.find(x=>x.id===parentId);
   if(!parent) throw Error('Родительская ветка не найдена.');
   const {closed,waiting}=restrictions(nodes,parent);
@@ -172,8 +217,21 @@ export function progress(nodes,id) {
   result.done.sort((a,b)=>b.doneDate.localeCompare(a.doneDate));
   return result;
 }
-export function checkChange(nodes,original,next) {
+export function checkChange(nodes,original,next,data={}) {
+  const retyped=original.kind!==next.kind;
+  if(retyped && (original.kind==='root'||original.kind==='sphere'||next.kind==='sphere'&&!canPromote(data,original)))
+    throw Error('Изменить тип этой карточки нельзя.');
+  if(retyped && children(nodes,original.id).some(c=>!childKinds(next.kind).includes(c.kind)))
+    throw Error('Сначала перенеси несовместимые вложенные карточки.');
   const moved=original.parentId!==next.parentId;
+  if(moved||retyped){
+    const parent=nodes.find(x=>x.id===next.parentId);
+    if(!childKinds(next.parentId===INBOX?'inbox':parent?.kind).includes(next.kind))
+      throw Error('Выбери подходящую родительскую ветку.');
+    const {closed}=restrictions(nodes,original);
+    if(closed && closed!==original)
+      throw Error('Сначала открой закрытую ветку.');
+  }
   if(moved) {
     if(subtree(nodes,original.id).includes(next.parentId)) throw Error('Нельзя перенести ветку внутрь себя.');
     checkParent(nodes,next.parentId);
@@ -210,9 +268,10 @@ export function summarize(nodes,date=today()) {
       planned:node.status==='open'&&!!node.planDate,closed:null,waiting:null});
   }
   for(const {node} of index.values()) {
-    if(node.parentId!==null)index.get(node.parentId).children.push(node);
+    if(node.parentId!==null&&node.parentId!==INBOX)index.get(node.parentId).children.push(node);
   }
-  const queue=[nodes.find(n=>n.parentId===null)];
+  const incoming=ordered(children(nodes,INBOX));
+  const queue=[nodes.find(n=>n.parentId===null),...incoming];
   for(const n of queue) {
     const row=index.get(n.id),parent=index.get(n.parentId),before=index.get(n.afterId);
     row.closed=parent?.closed||(isGroup(n)&&n.status==='done'?n:null);
@@ -232,5 +291,6 @@ export function summarize(nodes,date=today()) {
       if(row.last>parent.last)parent.last=row.last;
     }
   }
+  index.set(INBOX,{children:incoming,alerts:incoming.reduce((sum,n)=>sum+index.get(n.id).alerts,0)});
   return index;
 }
