@@ -5,18 +5,21 @@ export const FORMAT_VERSION = 1;
 export const SCHEMA = 2;
 export const INBOX = ''; // Not a node ID. Unassigned cards are outside the map tree.
 export const DEFAULT_WARNING = 7;
-const allowed = {
-  root:['sphere'], sphere:['task','project','area'], area:['task','project','area'],
-  project:['task','project'], task:['task'], inbox:['task','project','area']
-};
-export const childKinds = kind => allowed[kind] || [];
-export const canPromote = (data,n) => n.kind==='area' && data.legacy?.includes(n.id);
+export let catalog;
+export function configureCatalog(data){
+  if(!['types','relations','statuses','dependencies','allowed'].every(k=>data[k]?.length))throw Error('Справочники недоступны');
+  catalog=data;
+}
+export const childKinds = kind => catalog.relations.filter(r=>r.scope===kind).map(r=>r.child_kind);
+export const statuses = kind => catalog.statuses.filter(s=>kind==='root'||catalog.allowed.some(a=>a.kind===kind&&a.status===s.code));
+export const active = n => catalog.statuses.some(s=>s.vetki_code===n.status&&s.active);
+export const finished = n => n.status==='done'||n.status==='canceled';
 export function createCard(nodes,id,parentId,title,kind,planDate='',afterId,strict=false) {
   const parent=nodes.find(x=>x.id===parentId);
   checkParent(nodes,parentId);
   if(!childKinds(parentId===INBOX?'inbox':parent.kind).includes(kind))
     throw Error('Этот тип карточки здесь недоступен.');
-  const node=makeNode(id,parentId,title,kind,{planDate});
+  const node=makeNode(id,parentId,title,kind,{planDate,status:'planned'});
   if(parentId===INBOX)node.received=today();
   if(afterId){
     const previous=nodes.find(n=>n.id===afterId);
@@ -52,10 +55,10 @@ export function lastActivity(nodes,id) {
   return dates.sort().at(-1) || '';
 }
 export function attention(nodes,n,date=today()) {
-  if (n.status !== 'open' || restrictions(nodes,n).waiting) return '';
+  if (!active(n) || restrictions(nodes,n).waiting) return '';
   let parent = nodes.find(p=>p.id===n.parentId);
   while (parent) {
-    if (parent.status!=='open') return '';
+    if (!active(parent)) return '';
     parent=nodes.find(p=>p.id===parent.parentId);
   }
   return signal(n,date,lastActivity(nodes,n.id),children(nodes,n.id).length,nodes.some(x=>x.afterId===n.id));
@@ -107,7 +110,7 @@ export function validateData(input) {
   const nodes=input.nodes.map(n=>{
     if (!n || !text(n.id,100) || !n.id || ids.has(n.id)) throw new Error('Неверные или повторяющиеся идентификаторы.');
     ids.add(n.id);
-    if (!text(n.title,160) || !n.title.trim() || !['root','sphere','area','project','task'].includes(n.kind) || !['open','done','paused'].includes(n.status)) throw new Error('Проверьте названия, типы и состояния элементов.');
+    if (!text(n.title,160) || !n.title.trim() || (n.kind!=='root'&&!catalog.types.some(t=>t.code===n.kind)) || !statuses(n.kind).some(s=>s.vetki_code===n.status)) throw new Error('Проверьте названия, типы и состояния элементов.');
     if (n.parentId!==null && !text(n.parentId,100)) throw new Error('Неверная связь между ветками.');
     for (const key of ['planDate','doneDate']) if (n[key]!=='' && !validDate(n[key])) throw new Error('Неверный формат даты.');
     if (n.doneDate && n.doneDate>today()) throw new Error('Дата выполнения не может быть в будущем.');
@@ -176,10 +179,10 @@ export function restrictions(nodes,n) {
   const index=new Map(nodes.map(x=>[x.id,x]));
   let closed=null, waiting=null;
   for(let p=n;p;p=index.get(p.parentId)) {
-    if(isGroup(p)&&p.status==='done') closed=p;
-    if(p.strict && p.status!=='done') {
+    if(isGroup(p)&&finished(p)) closed=p;
+    if(p.strict && !finished(p)) {
       const prev=index.get(p.afterId);
-      if(prev && prev.status!=='done') waiting=prev;
+      if(prev && !finished(prev)) waiting=prev;
     }
   }
   return {closed,waiting};
@@ -208,9 +211,9 @@ export function progress(nodes,id) {
   const ids=new Set(subtree(nodes,id));
   const result={planned:[],done:[],other:[]};
   for (const n of nodes) {
-    if(!ids.has(n.id)||n.kind!=='task'||n.id===id) continue;
+    if(!ids.has(n.id)||n.kind!=='task'||n.id===id||n.status==='canceled') continue;
     if(n.status==='done') result.done.push(n);
-    else if(n.status==='open'&&n.planDate) result.planned.push(n);
+    else if(active(n)&&n.planDate) result.planned.push(n);
     else result.other.push(n);
   }
   result.planned.sort((a,b)=>a.planDate.localeCompare(b.planDate));
@@ -219,7 +222,7 @@ export function progress(nodes,id) {
 }
 export function checkChange(nodes,original,next,data={}) {
   const retyped=original.kind!==next.kind;
-  if(retyped && (original.kind==='root'||original.kind==='sphere'||next.kind==='sphere'&&!canPromote(data,original)))
+  if(retyped && (original.kind==='root'||original.kind==='sphere'||next.kind==='sphere'))
     throw Error('Изменить тип этой карточки нельзя.');
   if(retyped && children(nodes,original.id).some(c=>!childKinds(next.kind).includes(c.kind)))
     throw Error('Сначала перенеси несовместимые вложенные карточки.');
@@ -243,7 +246,7 @@ export function checkChange(nodes,original,next,data={}) {
     const {waiting}=restrictions(nodes,{...next,status:'open'});
     if(waiting) throw Error('Сначала заверши «'+waiting.title+'».');
   }
-  if(isGroup(next)&&next.status==='done'&&(!isGroup(original)||original.status!=='done')) {
+  if(isGroup(next)&&finished(next)&&(!isGroup(original)||!finished(original))) {
     const {planned,other}=progress(nodes,next.id);
     return planned.length+other.length;
   }
@@ -265,7 +268,7 @@ export function summarize(nodes,date=today()) {
     let last=node.doneDate;
     for(const event of node.events)if(event.date>last)last=event.date;
     index.set(node.id,{node,last,children:[],size:1,alerts:0,
-      planned:node.status==='open'&&!!node.planDate,closed:null,waiting:null});
+      planned:active(node)&&!!node.planDate,closed:null,waiting:null});
   }
   for(const {node} of index.values()) {
     if(node.parentId!==null&&node.parentId!==INBOX)index.get(node.parentId).children.push(node);
@@ -274,9 +277,9 @@ export function summarize(nodes,date=today()) {
   const queue=[nodes.find(n=>n.parentId===null),...incoming];
   for(const n of queue) {
     const row=index.get(n.id),parent=index.get(n.parentId),before=index.get(n.afterId);
-    row.closed=parent?.closed||(isGroup(n)&&n.status==='done'?n:null);
-    row.waiting=parent?.waiting||(n.strict&&n.status!=='done'&&before?.node.status!=='done'?before.node:null);
-    row.silent=!!parent?.silent||n.status!=='open'||!!row.waiting;
+    row.closed=parent?.closed||(isGroup(n)&&finished(n)?n:null);
+    row.waiting=parent?.waiting||(n.strict&&!finished(n)&&before&&!finished(before.node)?before.node:null);
+    row.silent=!!parent?.silent||!active(n)||!!row.waiting;
     row.children=ordered(row.children);
     queue.push(...row.children);
   }

@@ -1,6 +1,6 @@
-import {client, login, logout, session, SESSION, LoginRequired} from './cloud.js?v=b9362cdcb12b';
-import {MapSync, normalize, pendingFor} from './sync.js?v=b9362cdcb12b';
-import {makeNode, validateData, FORMAT_VERSION, SCHEMA} from './core.js?v=b9362cdcb12b';
+import {client, login, logout, session, SESSION, LoginRequired} from './cloud.js?v=e7a8ad1428a1';
+import {MapSync, normalize, drafts, draftStorage} from './sync.js?v=e7a8ad1428a1';
+import {makeNode, validateData, FORMAT_VERSION, SCHEMA} from './core.js?v=e7a8ad1428a1';
 
 const $ = id => document.getElementById(id);
 const labels = {
@@ -80,7 +80,7 @@ export function setupAccount({current,replace,canReplace,download,toast,localVal
     if (sync?.volatile) toast('Черновик не сохранился. Сделай экспорт карты.',true);
   }
   function createSync() {
-    return new MapSync({uid:auth.uid,api:client(auth.uid),storage:localStorage,notify:update,
+    return new MapSync({uid:auth.uid,api:client(auth.uid),storage:draftStorage,notify:update,
       canReplace,replace});
   }
   async function check() {
@@ -94,7 +94,7 @@ export function setupAccount({current,replace,canReplace,download,toast,localVal
     try {
       const row = await client(auth.uid).read();
       const remote = row && normalize(row);
-      const [draft,...more] = pendingFor(localStorage,auth.uid);
+      const [draft,...more] = await drafts(auth.uid);
       if (!remote && !draft) { update('choice');showPanel();return; }
       sync=createSync();
       panel.close();

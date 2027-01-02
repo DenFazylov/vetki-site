@@ -1,16 +1,32 @@
-import {setupAccount} from './account.js?v=b9362cdcb12b';
-import {STORAGE_KEY,today,validDate,daysBetween,subtree,lastActivity,summarize,INBOX,childKinds,canPromote,createCard,createDemo,validateData,isGroup,checkChange,progress,predecessors,restrictions,setSequence,removeBranch} from './core.js?v=b9362cdcb12b';
+import {setupAccount} from './account.js?v=e7a8ad1428a1';
+import {STORAGE_KEY,today,validDate,daysBetween,subtree,lastActivity,summarize,INBOX,childKinds,configureCatalog,catalog,statuses,active,finished,createCard,createDemo,validateData,isGroup,checkChange,progress,predecessors,restrictions,setSequence,removeBranch} from './core.js?v=e7a8ad1428a1';
 
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const kinds={root:'Моя карта',sphere:'Сфера жизни',area:'Направление',project:'Проект / тема',task:'Задача'};
+import {fetchCatalog} from './cloud.js?v=e7a8ad1428a1';
+import {guest,persist} from './sync.js?v=e7a8ad1428a1';
+try{
+  configureCatalog(await fetchCatalog());
+}catch(error){
+  document.body.innerHTML='<main><p>Не удалось загрузить справочники. Проверь подключение к интернету.</p><a href="./">Повторить</a></main>';
+  throw error;
+}
+const kinds={root:'Моя карта',...Object.fromEntries(catalog.types.map(t=>[t.code,t.label]))};
+const modes=catalog.dependencies.map(d=>'<option value="'+escape(d.code)+'">'+escape(d.label)+'</option>').join('');
+$('#add-mode').innerHTML=modes;
+function statusChoices(select,kind,value){
+  select.replaceChildren(...statuses(kind).map(s=>new Option(s.label,s.vetki_code)));
+  if([...select.options].some(o=>o.value===value))select.value=value;
+}
 const palettes=[{accent:'#54866b',tint:'#edf5ef',line:'#bad2bf',icon:'◷'},{accent:'#697fba',tint:'#eff2fa',line:'#c4cee8',icon:'▣'},{accent:'#c08c69',tint:'#faf2ec',line:'#e7d2c2',icon:'♡'},{accent:'#9b83b7',tint:'#f5f0f8',line:'#d8cce4',icon:'◇'}];
 let state,corrupt=false;
-try {const saved=localStorage.getItem(STORAGE_KEY);state=saved?validateData(JSON.parse(saved)):createDemo();}
-catch {state=createDemo();corrupt=true;}
-let demo=false;
-try {demo=localStorage.getItem(STORAGE_KEY)===null;} catch {demo=true;}
+let demo=true;
+try {
+  const saved=await guest();
+  demo=!saved;
+  state=saved||createDemo();
+}catch{state=createDemo();corrupt=true;}
 let focus='all',filter='all',query='',selected=null,positions=new Map(),scale=1,pan={x:20,y:25},graphSize={width:1100,height:800},toastTimer;
 let savedFocus=null,showIncoming=false;
 const revealed=new Set();
@@ -30,7 +46,23 @@ const fullDate=s=>validDate(s)?new Date(s+'T12:00:00').toLocaleDateString('ru-RU
 const dayWords=n=>n%10===1&&n%100!==11?'день':n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?'дня':'дней';
 function recency(s) {if(!s)return 'Нет записанных действий';const d=daysBetween(s,today());return d===0?'Сегодня':d===1?'Вчера':`${d} ${dayWords(d)} назад`;}
 function toast(message,error=false){clearTimeout(toastTimer);$('#toast').textContent=message;$('#toast').classList.toggle('error',error);$('#toast').hidden=false;toastTimer=setTimeout(()=>$('#toast').hidden=true,error?6500:3200);}
-function save(){if(account.connected){account.save(state);return true;}try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));$('#save-status').textContent='Сохранено в этом браузере';$('#settings-open').dataset.tone='local';return true;}catch{$('#save-status').textContent='Не удалось сохранить';$('#settings-open').dataset.tone='error';toast('Браузер не сохранил изменения. Сделай экспорт карты.',true);return false;}}
+let localRevision=0;
+function save(){
+  if(account.connected){account.save(state);return true;}
+  const rev=++localRevision;
+  $('#save-status').textContent='Сохранение…';
+  persist('guest',structuredClone(state)).then(()=>{
+    if(account.connected||rev!==localRevision)return;
+    $('#save-status').textContent='Сохранено в этом браузере';
+    $('#settings-open').dataset.tone='local';
+  }).catch(()=>{
+    if(account.connected||rev!==localRevision)return;
+    $('#save-status').textContent='Не удалось сохранить';
+    $('#settings-open').dataset.tone='error';
+    toast('Браузер не сохранил изменения. Сделай экспорт карты.',true);
+  });
+  return true;
+}
 function changed(message){if(!account.connected)demo=false;const ok=save();render();if(message&&ok)toast(message);}
 function palette(n){return palettes[summary.get(n.id).color??0];}
 function inInbox(n){
@@ -105,14 +137,14 @@ function nodeHtml(n,p){
   const step=prev?`<div class="order ${n.strict?'strict':''}" title="${escape(prev.title)}">${waiting?'Ожидает':n.strict?'Строго после':'После'} · ${escape(prev.title)}</div>`:'';
   const plus=closed||(waiting&&n.kind!=='task')?'':`<button class="node-plus" data-add="${escape(n.id)}" title="Добавить ветку" aria-label="Добавить ветку к ${escape(n.title)}">＋</button>`;
   let tag='',meta=recency(last),peek='';
-  if(n.status==='paused')tag='<span class="node-tag paused"><i class="dot paused"></i>Отложено</span>';
-  else if(n.status==='done'){tag=`<span class="node-tag done"><i class="dot done"></i>${statusLabel(n.kind)}</span>`;meta=n.doneDate?dateLabel(n.doneDate):meta;}
+  if(n.status==='paused'||n.status==='canceled')tag='<span class="node-tag paused"><i class="dot paused"></i>'+escape(statusLabel(n.status))+'</span>';
+  else if(n.status==='done'){tag=`<span class="node-tag done"><i class="dot done"></i>${escape(statusLabel())}</span>`;meta=n.doneDate?dateLabel(n.doneDate):meta;}
   else if(waiting){tag='<span class="node-tag paused">Ожидает выполнения</span>';meta='';}
   else if(a==='stale')tag=`<span class="node-tag stale"><i class="dot stale"></i>${daysBetween(since,today())} ${dayWords(daysBetween(since,today()))} без действий</span>`;
   else if(n.planDate){const late=n.planDate<today();tag=`<span class="node-tag ${late?'stale':'planned'}"><i class="dot ${late?'stale':'planned'}"></i>${late?'Срок прошёл · ':''}${dateLabel(n.planDate)}</span>`;}
   else if(a==='empty')tag='<span class="node-tag empty"><i class="dot empty"></i>Нет плана</span>';
   if(tag&&a==='stale')meta=n.planDate?`План: ${dateLabel(n.planDate)}`:'';
-  if(n.parentId===INBOX&&!last&&n.status==='open'&&a!=='stale')meta='Входящая · '+dateLabel(n.received);
+  if(n.parentId===INBOX&&!last&&active(n)&&a!=='stale')meta='Входящая · '+dateLabel(n.received);
   if(n.kind==='root'){meta=`На карте · ${summary.get(n.id).size-1}`;tag='';peek='';}
   if(isSection(n)){peek='';if(alerts)tag=`<span class="node-alert">Внимание: ${alerts}</span>`;}
   if(closed&&closed!==n&&n.status!=='done'){tag='<span class="node-tag paused">Ветка закрыта</span>';meta='';}
@@ -208,7 +240,7 @@ function optionTree(exclude=new Set(),currentId=null,kind=null,allowInbox=true,a
   if(allowInbox&&(!kind||kind!=='sphere'))options.push('<option value="">'+(kind?'Входящие':'')+'</option>');
   function add(n,depth,blocked=false){
     if(exclude.has(n.id))return;
-    blocked=blocked||(isGroup(n)&&n.status==='done')||!!summary.get(n.id).waiting;
+    blocked=blocked||(isGroup(n)&&finished(n))||!!summary.get(n.id).waiting;
     if(n.id===currentId||(!blocked&&(allowRoot||n.kind!=='root')&&(!kind||childKinds(n.kind).includes(kind))))
       options.push(`<option value="${escape(n.id)}">${escape('· '.repeat(Math.min(depth,6))+n.title)}</option>`);
     for(const c of kids(n.id))add(c,depth+1,blocked);
@@ -230,7 +262,7 @@ function selectRelation(next){
   const source=byId($('#add-parent').value);
   const type=$('#add-kind');
   const choices=childKinds(source?.kind||'inbox');
-  kindOptions(type,empty?[...choices,'sphere']:choices,type.value);
+  kindOptions(type,empty?[...choices,...childKinds('root')]:choices,type.value);
   $('#add-heading').textContent=empty?'Входящая':source.kind==='root'?'Новая сфера жизни':'Новая карточка';
   $('#add-form [type=submit]').textContent=empty?'Во входящие':'Добавить';
   const waiting=task&&!!restrictions(state.nodes,source).waiting;
@@ -330,11 +362,11 @@ function progressView(n) {
         const where=pathOf(x).slice(pathOf(n).length,-1).join(' / ');
         const blocked=summary.get(x.id).waiting;
         const day=date(x);
-        const info=[where,x.status==='paused'?'Отложено':'',blocked?'После «'+blocked.title+'»':''].filter(Boolean).join(' · ');
+        const info=[where,x.status==='paused'?statusLabel(x.status):'',blocked?'После «'+blocked.title+'»':''].filter(Boolean).join(' · ');
         return `<button type="button" class="progress-entry ${finished?'complete':''}" data-task="${escape(x.id)}">
           <span class="tick" aria-hidden="true">${finished?'✓':''}</span>
           <span>${escape(x.title)}${info?`<small>${escape(info)}</small>`:''}</span>
-          <time class="${!finished&&x.status==='open'&&day&&day<today()?'late':''}">${day?day.split('-').reverse().join('.'):'Без даты'}</time></button>`;
+          <time class="${!finished&&active(x)&&day&&day<today()?'late':''}">${day?day.split('-').reverse().join('.'):'Без даты'}</time></button>`;
       }).join('');
     }
     const list=$('#progress-list');
@@ -386,8 +418,8 @@ function askClose(title,count){
     dialog.showModal();
   });
 }
-function statusLabel(kind) {
-  return kind==='sphere'?'Закрыта':kind==='area'?'Закрыто':kind==='project'?'Завершён':'Выполнено';
+function statusLabel(code='done') {
+  return catalog.statuses.find(s=>s.vetki_code===code)?.label||code;
 }
 function renderPanel(){
   const n=byId(selected);
@@ -420,7 +452,6 @@ function renderPanel(){
       ${links.map(x=>`<button class="step-link" data-jump="${escape(x.id)}">→ ${escape(x.title)}</button>`).join('')}
       <div class="panel-indicator"><strong>${escape(recency(last))}</strong>${last?'Последнее действие — '+fullDate(last):'Здесь пока нет записанных результатов.'}${cs.length?'<br>Учитываются действия в дочерних ветках.':''}</div>
       ${n.kind==='project'&&focus!==n.id?'<button type="button" class="wide" id="project-only">Только этот проект</button>':''}
-      ${canPromote(state,n)?'<p class="legacy">В версии 0.4.0 можно выбрать тип «Сфера жизни». Карточка со всеми вложениями перейдёт на первый уровень.</p>':''}
       <div class="panel-actions">
         ${canAdd?'<button class="primary" id="panel-add">＋ Добавить ветку</button>':''}
         ${cs.length?`<button id="panel-fold">${folded(n)?'Развернуть':'Свернуть'} (${cs.length})</button>`:''}
@@ -431,13 +462,13 @@ function renderPanel(){
           ${!top?`<label>Откуда растёт<select name="parentId"></select></label>`:''}
           <div class="form-row">
             <label>Тип<select name="kind"></select></label>
-            <label>Состояние<select name="status"><option value="open">В процессе</option><option value="done">${statusLabel(n.kind)}</option><option value="paused">Отложено</option></select></label>
+            <label>Состояние<select name="status"></select></label>
           </div>
           <div class="form-row"><label>Дата плана<input name="planDate" type="date" value="${n.planDate}"></label>
             <label>Дата выполнения<input name="doneDate" type="date" max="${today()}" value="${n.doneDate}"></label></div>
           ${top?'':`<div id="sequence-fields">
             <label>Предыдущий шаг<select name="afterId"></select></label>
-            <label id="edit-mode">Режим<select name="mode"><option value="free">Свободный</option><option value="strict">Строгий</option></select></label>
+            <label id="edit-mode">Режим<select name="mode">${modes}</select></label>
           </div>`}
           <label>Контекст и материалы<textarea name="notes" rows="2" maxlength="4000" placeholder="Что важно помнить?">${escape(n.notes)}</textarea></label>
           ${n.nextStep?`<div class="legacy"><strong>Из прежней карточки</strong><div>${escape(n.nextStep)}</div></div>`:''}
@@ -478,7 +509,7 @@ function renderPanel(){
     e.target.textContent=(folded(n)?'Развернуть':'Свернуть')+' ('+cs.length+')';
   };
   const form=$('#edit-form'),fields=form.elements;
-  fields.status.value=n.status;
+  statusChoices(fields.status,n.kind,n.status);
   function syncStatus(){
     const done=fields.status.value==='done';
     fields.doneDate.disabled=!done;
@@ -488,11 +519,10 @@ function renderPanel(){
   fields.status.onchange=syncStatus;
   const types=[n.kind];
   if(!top&&!closed&&n.kind!=='sphere'){
-    for(const kind of ['task','project','area']){
+    for(const kind of childKinds('inbox')){
       if(kind!==n.kind&&cs.every(c=>childKinds(kind).includes(c.kind)))types.push(kind);
     }
   }
-  if(!readOnly&&canPromote(state,n))types.push('sphere');
   kindOptions(fields.kind,types,n.kind);
   if(!top){
     const excluded=new Set(subtree(state.nodes,n.id));
@@ -516,7 +546,8 @@ function renderPanel(){
       else if(candidates.includes(n.parentId))fields.parentId.value=n.parentId;
       else if(kind!=='sphere')fields.parentId.selectedIndex=-1;
       fields.parentId.disabled=kind==='sphere';
-      fields.status.options[1].textContent=statusLabel(kind);
+      statusChoices(fields.status,kind,fields.status.value);
+      syncStatus();
       refresh();
     };
     fields.kind.onchange=refreshParents;
@@ -550,12 +581,13 @@ function renderPanel(){
       }
     }catch(error){return toast(error.message,true);}
     if(n!==byId(selected))return;
-    if(completing)next.events=[...n.events,{date:next.doneDate,text:statusLabel(next.kind)+' — '+next.title}];
+    if(completing)next.events=[...n.events,{date:next.doneDate,text:statusLabel()+' — '+next.title}];
     const moved=n.parentId!==next.parentId;
     if(next.parentId===INBOX&&!n.received)next.received=today();
-    if(next.parentId!==INBOX)delete n.received;
+    if(next.parentId!==INBOX){delete next.received;delete n.received;}
     if(state.legacy&&(n.kind!==next.kind||moved&&n.kind!=='area'))
       state.legacy=state.legacy.filter(id=>id!==n.id);
+    setSequence(n,next.afterId,next.strict);
     Object.assign(n,next);
     if(moved)ensureVisible(n);
     unfoldAncestors(n);

@@ -8,12 +8,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Ветки">
-  <link rel="manifest" href="./manifest.webmanifest?v=b9362cdcb12b">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=b9362cdcb12b">
-  <link rel="apple-touch-icon" href="./icon-192.png?v=b9362cdcb12b">
+  <link rel="manifest" href="./manifest.webmanifest?v=e7a8ad1428a1">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=e7a8ad1428a1">
+  <link rel="apple-touch-icon" href="./icon-192.png?v=e7a8ad1428a1">
   <meta name="description" content="Ветки — отдельная лаборатория По ходу. Карта направлений, задач и внимания.">
   <title>Ветки — карта внимания</title>
-  <link rel="stylesheet" href="./style.css?v=b9362cdcb12b">
+  <link rel="stylesheet" href="./style.css?v=e7a8ad1428a1">
 </head>
 <body>
   <aside class="sidebar">
@@ -78,7 +78,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.24c-1.2.9-2 1.25-2 2.76m0 3h.01"/></svg>
       <strong>Справка</strong>
     </button>
-    <p class="version">Ветки · 0.4.0</p>
+    <p class="version">Ветки · 0.5.0</p>
   </dialog>
   <div class="inspector-shade" id="shade" hidden></div>
   <aside class="inspector" id="inspector" aria-label="Карточка ветки" hidden>
@@ -95,7 +95,7 @@
           <button type="button" id="following" aria-pressed="false">Следующее</button>
         </div>
         <p class="hint" id="add-description"></p>
-        <label id="mode-label" hidden>Режим<select id="add-mode"><option value="free">Свободный</option><option value="strict">Строгий</option></select></label>
+        <label id="mode-label" hidden>Режим<select id="add-mode"></select></label>
       </div>
       <label>Название<input id="add-title" required maxlength="160" placeholder="Что хочешь продолжить?"></label>
       <div class="form-row"><label>Тип<select id="add-kind"><option value="task">Задача</option><option value="project">Проект / тема</option><option value="area">Направление</option></select></label><label>Дата плана<input id="add-date" type="date"></label></div>
@@ -113,7 +113,7 @@
   </dialog>
   <dialog id="help-dialog"><div class="dialog-header"><h2>Карта, которая помнит</h2><button class="icon-button" id="close-help" aria-label="Закрыть">×</button></div><p>Сферы жизни находятся на первом уровне карты. В них можно добавлять направления, проекты и задачи.</p><ul>
     <li>Нажми главный «+» и введи название. Без привязки карточка появится во «Входящих». Чтобы создать сферу жизни, выбери «Моя карта» или нажми «+» на самой карте.</li>
-    <li>В версии 0.4.0 старое направление можно преобразовать в сферу жизни. Открой карточку, измени тип и сохрани. Для переноса всей ветки выбери другого родителя.</li>
+    <li>Для переноса всей ветки выбери другого родителя.</li>
     <li>Поиск раскрывает найденные ветки. После очистки поиска вид сохраняется. Кнопка «Только этот проект» в карточке временно скрывает остальную карту.</li>
     <li>«+» на проекте или направлении добавляет карточку внутрь. Для задачи выбери «Внутри» или «Следующее».</li>
     <li>Стрелка показывает порядок. В свободном режиме можно начинать с любого шага. В строгом нужно завершить предыдущий. Чтобы связать уже созданные карточки одного уровня, выбери «Предыдущий шаг» и сохрани изменения.</li>
@@ -148,6 +148,6 @@
   </dialog>
   <input id="import-file" type="file" accept="application/json,.json" hidden>
   <div class="toast" role="status" id="toast" hidden></div>
-  <script type="module" src="./app.js?v=b9362cdcb12b"></script>
+  <script type="module" src="./app.js?v=e7a8ad1428a1"></script>
 </body>
 </html>

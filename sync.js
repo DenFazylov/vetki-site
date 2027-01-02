@@ -1,5 +1,5 @@
-import {validateData} from './core.js?v=b9362cdcb12b';
-import {Outdated,LoginRequired} from './cloud.js?v=b9362cdcb12b';
+import {validateData,STORAGE_KEY} from './core.js?v=e7a8ad1428a1';
+import {Outdated,LoginRequired} from './cloud.js?v=e7a8ad1428a1';
 
 export const prefix = uid => 'vetki-pending-v1:' + uid + ':';
 export function pendingFor(storage, uid) {
@@ -37,6 +37,14 @@ export class MapSync {
     const previous = this.draft;
     const key = prefix(this.uid) + Date.now() + ':' + crypto.randomUUID();
     this.draft = {key,base,document};
+    if(this.storage.save){
+      const item=this.draft;
+      this.volatile=true;
+      this.storage.save(item,previous).then(()=>{
+        if(this.draft===item)this.volatile=false;
+      }).catch(()=>{if(this.draft===item)this.signal('retry');});
+      return;
+    }
     try {
       this.storage.setItem(key,JSON.stringify({base,document}));
       if (previous) this.storage.removeItem(previous.key);
@@ -44,7 +52,10 @@ export class MapSync {
     } catch { this.volatile = true; }
   }
   forget() {
-    if (this.draft) this.storage.removeItem(this.draft.key);
+    if(this.draft){
+      if(this.storage.remove)this.storage.remove(this.draft.key).catch(()=>this.signal('retry'));
+      else this.storage.removeItem(this.draft.key);
+    }
     this.draft = null;
     this.volatile = false;
   }
@@ -124,3 +135,78 @@ export class MapSync {
     } finally { this.busy = false; }
   }
 }
+
+// Guest maps and pending changes use one transaction per revision, one record per card/event.
+let opening;
+const stores=['heads','cards','events'];
+function localDB(){
+  return opening ??= new Promise((resolve,reject)=>{
+    const req=indexedDB.open(STORAGE_KEY+'-rows',1);
+    req.onupgradeneeded=()=>{for(const name of stores)req.result.createObjectStore(name);};
+    req.onsuccess=()=>{req.result.onversionchange=()=>req.result.close();resolve(req.result);};
+    req.onerror=()=>reject(req.error);
+  });
+}
+const range=key=>IDBKeyRange.bound([key],[key,[]]);
+const finished=tx=>new Promise((resolve,reject)=>{
+  tx.oncomplete=resolve;
+  tx.onabort=()=>reject(tx.error||Error('Local transaction failed'));
+});
+export async function persist(key,document,base=null,previous=key){
+  const db=await localDB();
+  const tx=db.transaction(stores,'readwrite');
+  const complete=finished(tx);
+  const heads=tx.objectStore('heads'),cards=tx.objectStore('cards'),events=tx.objectStore('events');
+  if(previous){
+    heads.delete(previous);cards.delete(range(previous));events.delete(range(previous));
+  }
+  if(document){
+    heads.put({key,base,version:document.version,schema:document.schema},key);
+    const legacy=new Set(document.legacy);
+    document.nodes.forEach(({events:history,...node},i)=>{
+      cards.put({...node,legacy:legacy.has(node.id)},[key,i]);
+      history.forEach((event,j)=>events.put({...event,card:i},[key,i,j]));
+    });
+  }
+  await complete;
+}
+export async function readLocal(key){
+  const db=await localDB(),tx=db.transaction(stores,'readonly');
+  const h=tx.objectStore('heads').get(key);
+  const cards=tx.objectStore('cards').getAll(range(key));
+  const events=tx.objectStore('events').getAll(range(key));
+  await finished(tx);
+  if(!h.result)return null;
+  const {base,version,schema}=h.result,legacy=[];
+  const nodes=cards.result.map(({legacy:old,...node})=>{
+    if(old)legacy.push(node.id);
+    return {...node,events:[]};
+  });
+  for(const {card,...event} of events.result)nodes[card].events.push(event);
+  return {key,base,document:validateData({version,schema,nodes,legacy})};
+}
+export async function guest(){
+  const old=localStorage.getItem(STORAGE_KEY);
+  if(old!==null){
+    const migrated=validateData(JSON.parse(old));
+    await persist('guest',migrated);
+    if(localStorage.getItem(STORAGE_KEY)===old)localStorage.removeItem(STORAGE_KEY);
+    return migrated;
+  }
+  return (await readLocal('guest'))?.document;
+}
+export async function drafts(uid){
+  const pending=pendingFor(localStorage,uid);
+  for(const item of pending){
+    await persist(item.key,item.document,item.base);
+    localStorage.removeItem(item.key);
+  }
+  const db=await localDB(),tx=db.transaction('heads','readonly');
+  const keys=tx.objectStore('heads').getAllKeys(IDBKeyRange.bound(prefix(uid),prefix(uid)+'\uffff'));
+  await finished(tx);
+  return (await Promise.all(keys.result.map(readLocal))).filter(Boolean);
+}
+export const draftStorage={
+  save(item,previous){return persist(item.key,item.document,item.base,previous?.key);},
+  remove(key){return persist(key,null);}
+};

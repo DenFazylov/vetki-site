@@ -88,10 +88,11 @@ async function tokenFor(uid, rejected) {
   if (session()?.uid !== uid) throw new LoginRequired();
   return access;
 }
+export const fetchCatalog=()=>request('/rest/v1/rpc/planner_catalog',{method:'POST',body:{}});
 export function client(uid) {
   const owner = 'user_id=eq.' + encodeURIComponent(uid);
   async function api(query, options = {}) {
-    const path = '/rest/v1/vetki_maps?' + query;
+    const path = query ? '/rest/v1/vetki_maps?' + query : '/rest/v1/rpc/save_vetki';
     const token = await tokenFor(uid);
     try { return await request(path, {...options,token}); }
     catch (e) {
@@ -107,11 +108,10 @@ export function client(uid) {
       return rows[0] || null;
     },
     async write(document, base) {
-      const where = base ? owner + '&revision=eq.' + encodeURIComponent(base) + '&' : '';
       let rows;
       try {
-        rows = await api(where + 'select=revision,updated_at', {
-          method: base ? 'PATCH' : 'POST', body: {document}
+        rows = await api(null, {
+          method:'POST', body:{p_document:document,p_revision:base}
         });
       } catch (e) {
         if (e.status === 409) throw new Outdated();
